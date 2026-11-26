@@ -1,0 +1,18 @@
+#!/bin/sh
+# Install a release build. Run `cargo build --release` first. Honors
+# DESTDIR and PREFIX (default /usr).
+set -eu
+
+cd "$(dirname "$0")/.."
+prefix="${PREFIX:-/usr}"
+dest="${DESTDIR:-}"
+id=io.elavo.Notes
+
+install -Dm755 target/release/elavo-notes \
+    "${dest}${prefix}/bin/elavo-notes"
+install -Dm644 "data/${id}.desktop" \
+    "${dest}${prefix}/share/applications/${id}.desktop"
+for size in 128x128 256x256 512x512; do
+    install -Dm644 "data/icons/hicolor/${size}/apps/${id}.png" \
+        "${dest}${prefix}/share/icons/hicolor/${size}/apps/${id}.png"
+done

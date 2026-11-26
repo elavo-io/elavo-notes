@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/elavo-notes-core",
+    "crates/elavo-notes",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Kevin Doyle"]
+
+[workspace.dependencies]
+gtk = { package = "gtk4", version = "0.11", features = ["v4_14"] }
+elavo-notes-core = { path = "crates/elavo-notes-core" }
+
+[profile.release]
+lto = "thin"
+strip = true

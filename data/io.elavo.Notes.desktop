@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Notes
+GenericName=Notes
+Comment=Write and organize your notes
+Exec=elavo-notes
+Icon=io.elavo.Notes
+Terminal=false
+StartupNotify=true
+StartupWMClass=io.elavo.Notes
+Categories=GTK;Office;Utility;
+Keywords=notes;memo;notebook;

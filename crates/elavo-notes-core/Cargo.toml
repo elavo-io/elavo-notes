@@ -1,0 +1,10 @@
+[package]
+name = "elavo-notes-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Local note storage for Elavo Notes, without GTK"
+
+[dev-dependencies]
+tempfile = "3"
