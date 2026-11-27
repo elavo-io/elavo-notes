@@ -62,9 +62,6 @@ fn main() -> glib::ExitCode {
     let held = ui.clone();
     app.connect_startup(move |app| {
         follow_color_scheme();
-        if let Some(settings) = gtk::Settings::default() {
-            settings.set_gtk_application_prefer_dark_theme(true);
-        }
         style::load_css();
         let quit = gio::SimpleAction::new("quit", None);
         let weak = app.downgrade();
@@ -132,7 +129,10 @@ fn follow_color_scheme() {
     let settings = gio::Settings::new("org.gnome.desktop.interface");
     let apply = |settings: &gio::Settings| {
         if let Some(gtk_settings) = gtk::Settings::default() {
-            gtk_settings.set_gtk_application_prefer_dark_theme(settings.string("color-scheme") == "prefer-dark");
+            set_gtk_dark(
+                &gtk_settings,
+                settings.string("color-scheme") == "prefer-dark",
+            );
         }
     };
     apply(&settings);
@@ -178,6 +178,26 @@ fn build_menu() -> gio::Menu {
     view.append(Some("Plain Markdown"), Some("win.toggle-markdown"));
     menu.append_submenu(Some("View"), &view);
     menu
+}
+
+/// Load the light or dark sheet for `dark`. GTK 4.24 picks the sheet from
+/// `gtk-interface-color-scheme`, and `gtk-application-prefer-dark-theme`
+/// reloads the sheet before it updates that value, so one call alone loads
+/// the sheet of the previous scheme. Set the scheme first where GTK has it,
+/// then set the old property twice so the reload sees the new scheme. The
+/// theme name is left alone so accent changes still reach the app.
+fn set_gtk_dark(settings: &gtk::Settings, dark: bool) {
+    let scheme = settings
+        .find_property("gtk-interface-color-scheme")
+        .and_then(|pspec| {
+            let class = gtk::glib::EnumClass::with_type(pspec.value_type())?;
+            class.to_value_by_nick(if dark { "dark" } else { "light" })
+        });
+    if let Some(value) = &scheme {
+        settings.set_property_from_value("gtk-interface-color-scheme", value);
+    }
+    settings.set_gtk_application_prefer_dark_theme(dark);
+    settings.set_gtk_application_prefer_dark_theme(dark);
 }
 
 #[cfg(test)]

@@ -55,7 +55,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "elavo-notes"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "elavo-notes-core",
  "gtk4",
@@ -63,7 +63,7 @@ dependencies = [
 
 [[package]]
 name = "elavo-notes-core"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "tempfile",
 ]

@@ -286,6 +286,7 @@ impl Ui {
             .css_classes(["en-editor"])
             .vexpand(true)
             .build();
+        crate::style::follow_text_tints(&editor);
         let date = gtk::Label::builder().css_classes(["en-editor-date"]).halign(gtk::Align::Center).build();
         let editor_page = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
         editor_page.append(&date);

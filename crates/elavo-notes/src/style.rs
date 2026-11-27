@@ -4,7 +4,9 @@ use gtk::prelude::*;
 use gtk::{gdk, glib};
 
 pub const CSS: &str = r#"
-window.elavo-notes { background-color: @theme_base_color; }
+/* The windows set their own classes, which drops GTK's .background and the
+   theme's text color with it; without this, text falls back to white. */
+window.elavo-notes { background-color: @theme_base_color; color: @theme_fg_color; }
 
 /* Title bar: 56px, with a 40px format pill and 7–8px above and below. */
 window.elavo-notes headerbar { min-height: 56px; }
@@ -89,17 +91,17 @@ entry.search {
   box-shadow: none;
 }
 
-/* The folders: dark and a little darker than the list. */
-.en-folders { background-color: shade(@theme_base_color, 0.82); border-right: 1px solid alpha(currentColor, 0.08); }
+/* The folders: a little darker than the list. */
+.en-folders { background-color: shade(@theme_base_color, 0.95); border-right: 1px solid alpha(currentColor, 0.08); }
 .en-folders list { background: transparent; }
 .en-folder-heading { font-size: 12px; font-weight: bold; opacity: 0.5; margin: 12px 6px 4px 6px; }
 .en-folder-list row { border-radius: 8px; margin: 1px 8px; padding: 6px 8px; }
 .en-folder-list row.selectable:hover { background-color: alpha(currentColor, 0.06); }
-.en-folder-list row:selected { background-color: #7d6420; color: #ffffff; }
+.en-folder-list row:selected { background-color: #f3d98a; color: #241d06; }
 .en-folder-name { font-size: 13px; }
 .en-folder-count { font-size: 12px; opacity: 0.55; }
-.en-folder-icon { color: #e8b82e; }
-.en-folder-list row:selected .en-folder-icon { color: #f4cf5c; }
+.en-folder-icon { color: #a87a00; }
+.en-folder-list row:selected .en-folder-icon { color: #6e5000; }
 .en-tag-icon { opacity: 0.6; }
 .en-new-folder { margin: 6px 10px 10px 10px; opacity: 0.8; }
 
@@ -108,7 +110,7 @@ entry.search {
 .en-sidebar list { background: transparent; }
 .en-notes row { border-radius: 8px; margin: 1px 8px; padding: 0 10px; min-height: 74px; }
 .en-notes row.selectable:hover { background-color: alpha(currentColor, 0.05); }
-.en-notes row:selected { background-color: #7d6420; color: #ffffff; }
+.en-notes row:selected { background-color: #f3d98a; color: #241d06; }
 .en-notes row:selected .en-date { opacity: 0.95; }
 .en-notes row:selected .en-snippet { opacity: 0.8; }
 .en-month { font-weight: bold; font-size: 15px; margin: 14px 18px 4px 18px; }
@@ -140,23 +142,52 @@ checkbutton.en-check check {
 }
 checkbutton.en-check check:hover { border-color: alpha(@theme_fg_color, 0.65); }
 checkbutton.en-check check:checked {
-  background-color: #e8b82e;
-  border-color: #e8b82e;
+  background-color: #dcaa1c;
+  border-color: #b8860b;
   color: #2a2208;
   -gtk-icon-source: -gtk-icontheme("object-select-symbolic");
 }
 
 .en-empty-title { font-size: 20px; font-weight: bold; }
 .en-empty-body { opacity: 0.6; }
-window.en-dialog-window { border: 1px solid alpha(currentColor, 0.16); background-color: shade(@theme_bg_color, 1.08); }
+window.en-dialog-window { border: 1px solid alpha(currentColor, 0.16); background-color: shade(@theme_bg_color, 1.08); color: @theme_fg_color; }
 .en-dialog { padding: 20px 22px 18px 22px; }
 .en-dialog-title { font-size: 15px; font-weight: bold; }
 .en-dialog-body { opacity: 0.7; }
+
+/* Dark mode keeps the darker folders and the deep gold selection. The light
+   values above are the defaults; this provider follows the color scheme
+   (see load_css). */
+@media (prefers-color-scheme: dark) {
+  window.elavo-notes, window.en-dialog-window { color: #ffffff; }
+  .en-folders { background-color: shade(@theme_base_color, 0.82); }
+  .en-folder-list row:selected,
+  .en-notes row:selected { background-color: #7d6420; color: #ffffff; }
+  .en-folder-icon { color: #e8b82e; }
+  .en-folder-list row:selected .en-folder-icon { color: #f4cf5c; }
+  checkbutton.en-check check:checked { background-color: #e8b82e; border-color: #e8b82e; }
+}
 "#;
 
 pub fn load_css() {
     let Some(display) = gdk::Display::default() else { return };
     let provider = gtk::CssProvider::new();
+    // A provider the app adds evaluates prefers-color-scheme as light unless
+    // told otherwise, so tie it to the scheme GTK uses for the theme.
+    if let Some(settings) = gtk::Settings::default() {
+        if settings.find_property("gtk-interface-color-scheme").is_some()
+            && provider.find_property("prefers-color-scheme").is_some()
+        {
+            settings
+                .bind_property(
+                    "gtk-interface-color-scheme",
+                    &provider,
+                    "prefers-color-scheme",
+                )
+                .sync_create()
+                .build();
+        }
+    }
     provider.load_from_string(CSS);
     gtk::style_context_add_provider_for_display(&display, &provider, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
 }
@@ -250,4 +281,59 @@ pub fn confirm_dialog(
         ok.grab_focus();
     }
     dialog
+}
+
+/// Text tag colors for marks, quotes, done items, bullets and numbers, as
+/// fractions of the editor's text color, so they read in light and dark.
+const TEXT_TINTS: &[(&str, f32)] = &[
+    ("mark", 0.46),
+    ("quote", 0.59),
+    ("done", 0.46),
+    (crate::rich_editor::TAG_QUOTE, 0.59),
+    (crate::rich_editor::TAG_DONE, 0.46),
+    (crate::rich_editor::TAG_BULLET, 0.65),
+    (crate::rich_editor::TAG_NUMBER, 0.65),
+];
+
+/// Recolor the dimmed text tags from the editor's current text color, now
+/// and whenever the color scheme or theme changes.
+pub fn follow_text_tints(view: &gtk::TextView) {
+    let apply = {
+        let view = view.downgrade();
+        move || {
+            let Some(view) = view.upgrade() else { return };
+            let fg = view.color();
+            let table = view.buffer().tag_table();
+            for (name, alpha) in TEXT_TINTS {
+                if let Some(tag) = table.lookup(name) {
+                    let color = gdk::RGBA::new(fg.red(), fg.green(), fg.blue(), fg.alpha() * alpha);
+                    tag.set_foreground_rgba(Some(&color));
+                }
+            }
+        }
+    };
+    // The new sheet is in place once GTK has restyled, so wait for idle.
+    let later = {
+        let apply = apply.clone();
+        move || {
+            let apply = apply.clone();
+            glib::idle_add_local_once(move || apply());
+        }
+    };
+    {
+        let later = later.clone();
+        view.connect_map(move |_| later());
+    }
+    if let Some(settings) = gtk::Settings::default() {
+        for property in [
+            "gtk-application-prefer-dark-theme",
+            "gtk-interface-color-scheme",
+            "gtk-theme-name",
+        ] {
+            if settings.find_property(property).is_some() {
+                let later = later.clone();
+                settings.connect_notify_local(Some(property), move |_, _| later());
+            }
+        }
+    }
 }
